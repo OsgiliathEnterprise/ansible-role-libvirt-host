@@ -208,23 +208,104 @@
     _libvirt_host_vnc_loop_item: "{{ _libvirt_host_vnc_tls_certs[item] }}"
   notify: restart libvirt
 
+- name: Gather service facts for libvirt daemon mode detection
+  ansible.builtin.service_facts:
+
 - name: Flush handlers
   ansible.builtin.meta: flush_handlers
+
+- name: Check kernel KSM sysfs support
+  ansible.builtin.stat:
+    path: /sys/kernel/mm/ksm
+  register: _libvirt_ksm_sysfs
+  when:
+    - libvirt_host_resource_sharing_enabled | bool
+    - libvirt_host_enable_ksm | bool
+
+- name: Create systemd drop-in directory for machine.slice
+  ansible.builtin.file:
+    path: /etc/systemd/system/machine.slice.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  when: libvirt_host_resource_sharing_enabled | bool
+
+- name: Configure host CPU, THP, KVM halt_poll_ns, and Btrfs NoCOW resource sharing
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  loop:
+    - src: machine-slice.conf.j2
+      dest: /etc/systemd/system/machine.slice.d/50-resource-sharing.conf
+    - src: kvm-modprobe.conf.j2
+      dest: /etc/modprobe.d/kvm-resource-sharing.conf
+    - src: tmpfiles-resource-sharing.conf.j2
+      dest: /etc/tmpfiles.d/50-virtualization-resource-sharing.conf
+  loop_control:
+    label: "{{ item.dest | basename }}"
+  when: libvirt_host_resource_sharing_enabled | bool
+  notify:
+    - reload systemd
+    - apply libvirt tmpfiles
+
+- name: Configure ksmtuned thresholds
+  ansible.builtin.template:
+    src: ksmtuned.conf.j2
+    dest: /etc/ksmtuned.conf
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  when:
+    - libvirt_host_resource_sharing_enabled | bool
+    - libvirt_host_enable_ksm | bool
+    - _libvirt_ksm_sysfs.stat.exists | default(false)
+    - (libvirt_host_packages_ksm | length) > 0
+  notify:
+    - restart ksmtuned
 
 - name: Ensure the libvirt daemon is started and enabled
   ansible.builtin.service:
     name: "{{ item.service }}"
-    state: "{{ item.enabled | bool | ternary('started', 'stopped') }}"
+    state: "{{ item.state | default(item.enabled | bool | ternary('started', 'stopped')) }}"
     enabled: "{{ item.enabled | bool }}"
   become: True
   loop: "{{ _libvirt_services }}"
   loop_control:
     label: "{{ item.service }}"
   vars:
-    _libvirt_services:
-      - service: libvirtd-tcp.socket
-        enabled: "{{ libvirt_host_tcp_listen | bool }}"
-      - service: libvirtd-tls.socket
-        enabled: "{{ libvirt_host_tls_listen | bool }}"
-      - service: libvirtd
-        enabled: true
+    _libvirt_modular_daemon_active: >-
+      {{ (ansible_facts.services['virtqemud.socket'].state | default('') == 'running') or
+         (ansible_facts.services['virtqemud.service'].state | default('') == 'running') }}
+    _libvirt_ksm_enabled: >-
+      {{ (libvirt_host_resource_sharing_enabled | bool) and
+         (libvirt_host_enable_ksm | bool) and
+         (_libvirt_ksm_sysfs.stat.exists | default(false)) and
+         ((libvirt_host_packages_ksm | length) > 0) }}
+    _libvirt_ksm_state: >-
+      {{ 'started' if (ansible_facts.virtualization_role | default('') != 'guest') else omit }}
+    _libvirt_daemon_services: >-
+      {{
+        [{'service': 'virtqemud.socket', 'enabled': true}]
+        if (_libvirt_modular_daemon_active | bool)
+        else [
+          {'service': 'libvirtd-tcp.socket', 'enabled': (libvirt_host_tcp_listen | bool)},
+          {'service': 'libvirtd-tls.socket', 'enabled': (libvirt_host_tls_listen | bool)},
+          {'service': 'libvirtd', 'enabled': true}
+        ]
+      }}
+    _libvirt_services: >-
+      {{
+        _libvirt_daemon_services + (
+          [
+            {'service': 'ksm', 'enabled': true, 'state': _libvirt_ksm_state},
+            {'service': 'ksmtuned', 'enabled': true, 'state': _libvirt_ksm_state}
+          ] if (_libvirt_ksm_enabled | bool) else []
+        )
+      }}

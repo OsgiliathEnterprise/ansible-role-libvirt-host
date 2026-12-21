@@ -221,6 +221,13 @@ Default is `libvirt-qemu`.
 `libvirt_host_configure_apparmor`: Whether to configure AppArmor for directory
 storage pools.
 
+`libvirt_host_resource_sharing_enabled`: Enable host-guest CPU, memory, and storage
+resource sharing (`machine.slice` work-conserving `CPUWeight`/`IOWeight`, KVM
+`halt_poll_ns=0`, THP `madvise`, `ksm`/`ksmtuned`, and Btrfs NoCOW `+C` on `dir`
+pools). Default is `true`. See `defaults/main.yml` for fine-grained `libvirt_host_ksm_*`,
+`libvirt_host_thp_*`, `libvirt_host_kvm_halt_poll_ns`, `libvirt_host_machine_slice_*`,
+and `libvirt_host_pool_btrfs_nocow` tunables.
+
 Dependencies
 ------------
 

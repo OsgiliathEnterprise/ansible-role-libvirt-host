@@ -8,11 +8,28 @@
   become: true
 
 # The socket units cannot be stopped or started if libvirt is running.
+- name: Handler | gather service facts for libvirt restart
+  ansible.builtin.service_facts:
+  listen:
+    - restart libvirt
+
+- name: Handler | restart modular virtqemud
+  ansible.builtin.service:
+    name: virtqemud
+    state: restarted
+  become: true
+  when: (ansible_facts.services['virtqemud.service'].state | default('')) == 'running'
+  listen:
+    - restart libvirt
+
 - name: Handler | stop libvirt
   ansible.builtin.service:
     name: libvirtd
     state: stopped
   become: true
+  when:
+    - (ansible_facts.services['virtqemud.socket'].state | default('')) != 'running'
+    - (ansible_facts.services['virtqemud.service'].state | default('')) != 'running'
   listen:
     - restart libvirt
 
@@ -24,6 +41,9 @@
   loop: "{{ _libvirt_socket_services }}"
   loop_control:
     label: "{{ item.service }}"
+  when:
+    - (ansible_facts.services['virtqemud.socket'].state | default('')) != 'running'
+    - (ansible_facts.services['virtqemud.service'].state | default('')) != 'running'
   listen:
     - restart libvirt
 
@@ -32,6 +52,9 @@
     name: libvirtd
     state: started
   become: true
+  when:
+    - (ansible_facts.services['virtqemud.socket'].state | default('')) != 'running'
+    - (ansible_facts.services['virtqemud.service'].state | default('')) != 'running'
   listen:
     - restart libvirt
 
@@ -39,4 +62,22 @@
   ansible.builtin.command: apparmor_parser -r /etc/apparmor.d/libvirt/TEMPLATE.qemu
   listen:
     - reload libvirt qemu apparmor profile template
+  become: true
+
+# No native Ansible module applies a specific systemd-tmpfiles unit; runs only on template change.
+- name: Handler | apply libvirt tmpfiles
+  ansible.builtin.command:
+    cmd: systemd-tmpfiles --create /etc/tmpfiles.d/50-virtualization-resource-sharing.conf
+  changed_when: true
+  listen:
+    - apply libvirt tmpfiles
+  become: true
+
+- name: Handler | restart ksmtuned
+  ansible.builtin.systemd:
+    name: ksmtuned
+    state: restarted
+  listen:
+    - restart ksmtuned
+  when: ansible_facts.virtualization_role | default('') != 'guest'
   become: true

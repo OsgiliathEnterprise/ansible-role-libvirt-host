@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+[Slice]
+CPUAccounting=yes
+MemoryAccounting=yes
+IOAccounting=yes
+CPUWeight={{ libvirt_host_machine_slice_cpu_weight | int }}
+IOWeight={{ libvirt_host_machine_slice_io_weight | int }}
+{% if (libvirt_host_machine_slice_memory_high | length) > 0 %}
+MemoryHigh={{ libvirt_host_machine_slice_memory_high }}
+{% endif %}
+{% if (libvirt_host_machine_slice_memory_max | length) > 0 %}
+MemoryMax={{ libvirt_host_machine_slice_memory_max }}
+{% endif %}

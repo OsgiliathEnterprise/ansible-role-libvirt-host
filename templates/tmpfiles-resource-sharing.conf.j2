@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+{% if (libvirt_host_thp_enabled | length) > 0 %}
+w- /sys/kernel/mm/transparent_hugepage/enabled - - - - {{ libvirt_host_thp_enabled }}
+{% endif %}
+{% if (libvirt_host_thp_defrag | length) > 0 %}
+w- /sys/kernel/mm/transparent_hugepage/defrag - - - - {{ libvirt_host_thp_defrag }}
+{% endif %}
+w- /sys/module/kvm/parameters/halt_poll_ns - - - - {{ libvirt_host_kvm_halt_poll_ns | int }}
+{% if libvirt_host_enable_ksm | bool %}
+w- /sys/kernel/mm/ksm/merge_across_nodes - - - - {{ '1' if (libvirt_host_ksm_merge_across_nodes | bool) else '0' }}
+{% endif %}
+{% if libvirt_host_pool_btrfs_nocow | bool %}
+{% set nocow_paths = ([libvirt_host_default_images_path] + (libvirt_host_pools | selectattr('type', 'equalto', 'dir') | map(attribute='path') | list)) | select | unique | list %}
+{% for nocow_path in nocow_paths %}
+h- {{ nocow_path }} - - - - +C
+{% endfor %}
+{% endif %}

@@ -35,6 +35,10 @@ libvirt_host_packages_rbd_volume_pool:
   - libvirt-daemon-driver-storage-rbd
   - qemu-block-extra
 
+# Packages for KSM host-guest memory page deduplication
+libvirt_host_packages_ksm:
+  - ksmtuned
+
 # Packages for SASL authentication support.
 libvirt_host_packages_sasl:
   - libsasl2-modules-gssapi-mit

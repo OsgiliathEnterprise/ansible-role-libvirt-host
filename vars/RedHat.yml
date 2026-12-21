@@ -43,12 +43,16 @@ libvirt_host_packages_efi_aarch64: >-
   {{ [] if ansible_facts.distribution_major_version | int == 7 else ['edk2-aarch64'] }}
 
 libvirt_host_packages_efi: >-
-  {{ libvirt_host_packages_efi_aarch64 if libvirt_host_arch == 'aarch64' else libvirt_host_packages_efi_by_version[ansible_facts.distribution_major_version | int] }}
+  {{ libvirt_host_packages_efi_aarch64 if libvirt_host_arch == 'aarch64' else libvirt_host_packages_efi_by_version[ansible_facts.distribution_major_version | int] | default([]) }}
 
 # Packages for RBD volume pool support
 libvirt_host_packages_rbd_volume_pool:
   - libvirt-daemon-driver-storage-rbd
   - qemu-kvm-block-rbd
+
+# Packages for KSM host-guest memory page deduplication
+libvirt_host_packages_ksm:
+  - ksmtuned
 
 # Packages for SASL authentication support.
 libvirt_host_packages_sasl:
@@ -88,7 +92,7 @@ libvirt_host_custom_yum_repos_efi_by_version:
 libvirt_host_custom_yum_repos: >-
   {{
     [] if libvirt_host_arch == 'aarch64'
-    else libvirt_host_custom_yum_repos_efi_by_version[ansible_facts.distribution_major_version | int]
+    else libvirt_host_custom_yum_repos_efi_by_version[ansible_facts.distribution_major_version | int] | default([])
   }}
 
 # These are passed to the lineinfile module to customize configuration files

@@ -8,7 +8,7 @@
   when: libvirt_host_arch == 'x86_64'
 
 - name: Verify that KVM is available on non-x86_64
-  stat:
+  ansible.builtin.stat:
     path: /dev/kvm
   register: kvm_device
   when: libvirt_host_arch != 'x86_64'

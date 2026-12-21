@@ -168,3 +168,25 @@ libvirt_host_configure_apparmor: "{{ libvirt_host_install_daemon | bool }}"
 
 libvirt_host_nvidia_card_egl: false
 libvirt_host_qemu_egl_group: render
+
+# Host-guest CPU, memory, and storage resource-sharing defaults.
+libvirt_host_resource_sharing_enabled: true
+libvirt_host_enable_ksm: true
+libvirt_host_ksm_monitor_interval: 60
+libvirt_host_ksm_npages_boost: 300
+libvirt_host_ksm_npages_decay: -50
+libvirt_host_ksm_npages_min: 64
+libvirt_host_ksm_npages_max: 1250
+libvirt_host_ksm_sleep_msec: 20
+libvirt_host_ksm_thres_coef: 50
+libvirt_host_ksm_thres_const: 2048
+libvirt_host_ksm_merge_across_nodes: true
+libvirt_host_thp_enabled: "madvise"
+libvirt_host_thp_defrag: "madvise"
+libvirt_host_kvm_halt_poll_ns: 0
+libvirt_host_machine_slice_cpu_weight: 50
+libvirt_host_machine_slice_io_weight: 50
+libvirt_host_machine_slice_memory_high: ""
+libvirt_host_machine_slice_memory_max: ""
+libvirt_host_pool_btrfs_nocow: true
+libvirt_host_default_images_path: "/var/lib/libvirt/images"

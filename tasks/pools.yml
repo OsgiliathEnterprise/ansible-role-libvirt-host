@@ -16,6 +16,8 @@
     state: directory
   when: item.type == "dir"
   loop: "{{ libvirt_host_pools | flatten(levels=1) }}"
+  notify:
+    - apply libvirt tmpfiles
   become: True
 
 - name: include rbd.yml
